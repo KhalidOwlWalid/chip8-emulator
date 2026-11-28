@@ -11,7 +11,9 @@ int main(int argc, char* argv[]){
 
     std::filesystem::path rom_path {argv[1]};
 
-    Chip8 chip8 = Chip8(rom_path);
+    Chip8 chip8 = Chip8();
+
+    chip8.initialize(rom_path);
 
     if (chip8.has_rom_loaded()) {
         LOG_DEBUG("Chip8 ROM has been loaded");
@@ -20,12 +22,10 @@ int main(int argc, char* argv[]){
         return 0;
     }
 
-    // chip8.disassemble();
-
     for (int i = 0; i < 50; i++) {
-        chip8.fetch();
-        chip8.decode();
-        chip8.execute();
+        chip8.fetch(chip8.get_pc());
+        chip8.decode(chip8.get_current_ins());
+        chip8.execute(chip8.get_decoded_ins());
     }
 
 }

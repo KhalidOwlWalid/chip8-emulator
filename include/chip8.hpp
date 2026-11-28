@@ -42,17 +42,28 @@ namespace chip8 {
     class Chip8 {
 
     public:
-        Chip8(const std::filesystem::path rom_path);
+        Chip8();
         ~Chip8() = default;
 
-        void fetch();
-        void decode();
-        void execute();
+        // ROM helper function
+        bool initialize(const std::filesystem::path& p);
         bool has_rom_loaded();
         void disassemble();
+        void reset();
 
+        // Instruction specific implementation
+        void fetch(const std::uint16_t pc);
+        void decode(const std::uint16_t ins);
+        void execute(const DecodedInstruction &dec_ins);
+
+        // Helper
         template<typename T>
         void print_bytes(const T& bytes);
+
+        // Getters
+        std::uint16_t get_pc() const;
+        std::uint16_t get_current_ins() const;
+        DecodedInstruction get_decoded_ins() const;
 
     private:
         std::filesystem::path _rom_file_path;
@@ -65,12 +76,15 @@ namespace chip8 {
         DecodedInstruction _decoded_instruction;
 
         std::array<uint8_t, 4096> _memory{};
-        // The stack is only used to store return addresses when subroutines are called. The original RCA 1802 version allocated 48 bytes for up to 12 levels of nesting;
+        // The stack is only used to store return addresses when subroutines are called. The original RCA 1802 version allocated 48 bytes for up to
+        // 12 levels of nesting;
         // https://en.wikipedia.org/wiki/CHIP-8
         std::array<uint16_t, 24> _stack{};
         std::array<uint8_t, 16> _register{};
 
-        std::vector<uint8_t> load_rom(const std::filesystem::path& p);
+        bool load_rom();
+        void increment_pc(std::uint8_t count);
+
     };
 
 }

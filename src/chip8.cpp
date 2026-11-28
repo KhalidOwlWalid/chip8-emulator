@@ -2,9 +2,11 @@
 
 using namespace chip8;
 
-Chip8::Chip8(const std::filesystem::path rom_path) {
+Chip8::Chip8() {
     LOG_INFO("Chip8 interpretor initialized.");
+}
 
+bool Chip8::initialize(const std::filesystem::path &rom_path) {
     // Try to read chip8 rom file
     std::error_code ec;
 
@@ -14,31 +16,27 @@ Chip8::Chip8(const std::filesystem::path rom_path) {
     } else {
         // ROM is parsed from the .ch8 file
         _rom_file_path = rom_path;
-        std::vector<std::uint8_t> rom_buf = load_rom(_rom_file_path);
-
-        // TODO: Check the size of the loaded rom if it exceeds the expected size
-        // If it does, this will cause an overflow
-        std::copy(rom_buf.begin(), rom_buf.end(), _memory.begin() + _rom_start_address);
-
+        load_rom();
         LOG_INFO("Opening file: {} | Size: {} bytes", _rom_file_path.string(), _memory.size());
-        _rom_loaded = true;
     }
+    return true;
 }
 
-std::vector<std::uint8_t> Chip8::load_rom(const std::filesystem::path& p) {
-    std::ifstream in(p, std::ios::binary);
+bool Chip8::load_rom() {
+    std::ifstream in(_rom_file_path, std::ios::binary);
     if (!in) {
         // Couldnt open: handle it
+        return false;
     }
+    uintmax_t size = std::filesystem::file_size(_rom_file_path);
+    std::vector<std::uint8_t> rom_buf(size);
+    in.read(reinterpret_cast<char*>(rom_buf.data()), static_cast<std::streamsize>(size));
 
-    uintmax_t size = std::filesystem::file_size(p);
-
-    std::vector<std::uint8_t> buf(size);
-
-    in.read(reinterpret_cast<char*>(buf.data()), static_cast<std::streamsize>(size));
-
-    if (!in) {}
-    return buf;
+    // TODO: Check the size of the loaded rom if it exceeds the expected size
+    // If it does, this will cause an overflow
+    std::copy(rom_buf.begin(), rom_buf.end(), _memory.begin() + _rom_start_address);
+    _rom_loaded = true;
+    return true;
 }
 
 bool Chip8::has_rom_loaded() {
@@ -51,14 +49,29 @@ void Chip8::disassemble() {
     LOG_INFO("dump: {:X}", spdlog::to_hex(_memory.begin(), _memory.end(), 2));
 }
 
-void Chip8::fetch() {
+void Chip8::increment_pc(std::uint8_t count) {
+    _pc += count;
+}
+
+std::uint16_t Chip8::get_pc() const {
+    return _pc;
+}
+
+std::uint16_t Chip8::get_current_ins() const {
+    return _curr_instruction;
+}
+
+DecodedInstruction Chip8::get_decoded_ins() const {
+    return _decoded_instruction;
+}
+
+void Chip8::fetch(const std::uint16_t pc) {
     // Read the current instruction that PC is CURRENTLY pointing at from memory
     // PC incremented by 2, reminder that PC is the address of the instructions
     // Basically, 0x202: 00EE
-    std::uint8_t hi = _memory[_pc];
-    std::uint8_t lo = _memory[_pc + 1];
-    _pc += 2;
-
+    std::uint8_t hi = _memory[pc];
+    std::uint8_t lo = _memory[pc + 1];
+    increment_pc(2);
     _curr_instruction = static_cast<std::uint16_t>((hi << 8 | lo));
 }
 
@@ -67,16 +80,19 @@ void Chip8::print_bytes(const T& bytes) {
     LOG_DEBUG("Bytes debug: {:X}", bytes);
 }
 
-void Chip8::decode() {
-    _decoded_instruction = chip8::parse(_curr_instruction);
+void Chip8::decode(const std::uint16_t current_ins) {
+    _decoded_instruction = chip8::parse(current_ins);
 }
 
-void Chip8::execute() {
-    // std::uint8_t instruction_nibble = instruction_bytes >> 12;
-    // std::uint16_t rest_of_nibble = instruction_bytes & 0xFFF;
-    // LOG_DEBUG("Instruction: {:X}, nibble: {:X}, rest of nibble: {:X}", instruction_bytes, instruction_nibble, rest_of_nibble);
+void Chip8::execute(const DecodedInstruction& decoded_ins) {
 
-    switch (_decoded_instruction.first_nibble) {
+    std::uint8_t N = decoded_ins.N;
+    std::uint8_t NN = decoded_ins.NN;
+    std::uint16_t NNN = decoded_ins.NNN;
+    std::uint16_t VX = decoded_ins.VX;
+    std::uint16_t VY = decoded_ins.VY;
+
+    switch (decoded_ins.first_nibble) {
 
         case 0:
             LOG_DEBUG("Clear or return?");
@@ -84,7 +100,7 @@ void Chip8::execute() {
 
         // Program jumps immediately to NNN without PC incrementing
         case 1:
-            _pc = _decoded_instruction.NNN;
+            _pc = NNN;
             LOG_DEBUG("PC: {:X}", _pc);
             break;
 
@@ -94,79 +110,79 @@ void Chip8::execute() {
         case 2:
             _stack[_stack_count] = _pc;
             _stack_count++;
-            _pc = _decoded_instruction.NNN;
+            _pc = NNN;
             LOG_DEBUG("Stack count: {}, Stack address: {:X}", _stack_count, spdlog::to_hex(_stack.begin(), _stack.end(), 2));
             break;
 
         // If VX == NN then skip one instruction
         case 3:
-            if (_register[_decoded_instruction.VX] == _decoded_instruction.NN) {
-                LOG_DEBUG("Instruction skipped because V{:X} == NN({})", _decoded_instruction.VX, _decoded_instruction.NN);
+            if (_register[VX] == NN) {
+                LOG_DEBUG("Instruction skipped because V{:X} == NN({})", VX, NN);
                 _pc += 2;
             }
             break;
 
         // If VX != NN then skip one instruction
         case 4:
-            LOG_DEBUG("Instruction skipped because V{:X} != NN({})", _decoded_instruction.VX, _decoded_instruction.NN);
-            if (_register[_decoded_instruction.VX] != _decoded_instruction.NN) {
+            LOG_DEBUG("Instruction skipped because V{:X} != NN({})", VX, NN);
+            if (_register[VX] != NN) {
                 _pc += 2;
             }
             break;
 
         // If VX == VY then skip one instruction
         case 5:
-            LOG_DEBUG("Instruction skipped because V{:X} == V{:X}", _decoded_instruction.VX, _decoded_instruction.VY);
-            if (_register[_decoded_instruction.VX] == _register[_decoded_instruction.VY]) {
+            LOG_DEBUG("Instruction skipped because V{:X} == V{:X}", VX, VY);
+            if (_register[VX] == _register[VY]) {
                 _pc += 2;
             }
             break;
 
         // If VX != VY then skip one instruction
         case 9:
-            LOG_DEBUG("Instruction skipped because V{:X} != V{:X}", _decoded_instruction.VX, _decoded_instruction.VY);
-            if (_register[_decoded_instruction.VX] != _register[_decoded_instruction.VY]) {
+            LOG_DEBUG("Instruction skipped because V{:X} != V{:X}", VX, VY);
+            if (_register[VX] != _register[VY]) {
                 _pc += 2;
             }
 
         // (6XNN): Set register X with NN
         case 6:
-            LOG_DEBUG("Register V{:X} set with {}", _decoded_instruction.VX, _decoded_instruction.NN);
-            _register[_decoded_instruction.VX] = _decoded_instruction.NN;
+            LOG_DEBUG("Register V{:X} set with {}", VX, NN);
+            _register[VX] = NN;
             break;
 
         // (7XNN): Add value NN to X
         // Does not set the carry flag at VF. Overflow is basically ignored.
         case 7:
-            LOG_DEBUG("V{:X} += {}", _decoded_instruction.VX, _decoded_instruction.NN);
-            _register[_decoded_instruction.VX] += _decoded_instruction.NN;
+            LOG_DEBUG("V{:X} += {}", VX, NN);
+            _register[VX] += NN;
             break;
 
         case 8:
 
-            switch (_decoded_instruction.N) {
+            switch (N) {
 
                 case 0:
-                    LOG_DEBUG("V{:X} set to V{:X}", _register[_decoded_instruction.VX], _register[_decoded_instruction.VY]);
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VY];
+                    LOG_DEBUG("V{:X} set to V{:X}", _register[VX], _register[VY]);
+                    _register[VX] = _register[VY];
                     break;
 
                 case 1:
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VX] | _register[_decoded_instruction.VY];
+                    _register[VX] = _register[VX] | _register[VY];
                     break;
 
                 case 2:
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VX] & _register[_decoded_instruction.VY];
+                    _register[VX] = _register[VX] & _register[VY];
                     break;
 
                 case 3:
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VX] ^ _register[_decoded_instruction.VY];
+                    _register[VX] = _register[VX] ^ _register[VY];
                     break;
 
                 case 4:
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VX] + _register[_decoded_instruction.VY];
+                    _register[VX] = _register[VX] + _register[VY];
 
-                    if (_register[_decoded_instruction.VX] == 0xFF) {
+                    if (_register[VX] == 0xFF) {
                         // Raise the carry flag if the 2 registers addition overflows
                         _register[0xF] = 0x1;
                     } else {
@@ -178,33 +194,33 @@ void Chip8::execute() {
                     // This subtraction will also affect the carry flag, but note that it’s opposite from what you might think.
                     // If the minuend (the first operand) is larger than or equal to the subtrahend (second operand), VF will be set to 1.
                     // If the subtrahend is larger, and we “underflow” the result, VF is set to 0.
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VX] - _register[_decoded_instruction.VY];
-                    if (_register[_decoded_instruction.VX] >= _register[_decoded_instruction.VY]) {
+                    _register[VX] = _register[VX] - _register[VY];
+                    if (_register[VX] >= _register[VY]) {
                         _register[0xF] = 1;
                     }
                     break;
 
                 case 6:
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VY];
+                    _register[VX] = _register[VY];
                     // Get the LSB from the value in register X and store it in VF
-                    _register[0xF] = (_register[_decoded_instruction.VX] & 0x1);
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VX] >> 1;
-                    LOG_DEBUG("8XY6 instruction: Shifted right by 1 bit (<<) -> {:X} to {:X}", _register[_decoded_instruction.VY], _register[_decoded_instruction.VX]);
+                    _register[0xF] = (_register[VX] & 0x1);
+                    _register[VX] = _register[VX] >> 1;
+                    LOG_DEBUG("8XY6 instruction: Shifted right by 1 bit (<<) -> {:X} to {:X}", _register[VY], _register[VX]);
                     break;
 
                 case 7:
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VY] - _register[_decoded_instruction.VX];
-                    if (_register[_decoded_instruction.VY] >= _register[_decoded_instruction.VX]) {
+                    _register[VX] = _register[VY] - _register[VX];
+                    if (_register[VY] >= _register[VX]) {
                         _register[0xF] = 1;
                     }
                     break;
 
                 case 0xE:
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VY];
+                    _register[VX] = _register[VY];
                     // Get the MSB bit from the value in register X and store it in VF
-                    _register[0xF] = (_register[_decoded_instruction.VX] & 0x80);
-                    _register[_decoded_instruction.VX] = _register[_decoded_instruction.VX] << 1;
-                    LOG_DEBUG("8XYE instruction: Shifted left by 1 bit (<<) -> {:X} to {:X}", _register[_decoded_instruction.VY], _register[_decoded_instruction.VX]);
+                    _register[0xF] = (_register[VX] & 0x80);
+                    _register[VX] = _register[VX] << 1;
+                    LOG_DEBUG("8XYE instruction: Shifted left by 1 bit (<<) -> {:X} to {:X}", _register[VY], _register[VX]);
                     break;
 
                 default:
@@ -212,7 +228,7 @@ void Chip8::execute() {
             }
 
         case 0xA:
-            _idx_reg = _decoded_instruction.NNN;
+            _idx_reg = NNN;
             break;
 
         case 0xB:
