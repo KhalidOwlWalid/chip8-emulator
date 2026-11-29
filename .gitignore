@@ -37,3 +37,4 @@ build/
 
 # My test folder
 playground/
+*.log
