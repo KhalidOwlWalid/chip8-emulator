@@ -1,5 +1,4 @@
 #include <cstdint>
-#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -12,18 +11,27 @@ namespace {
 
 class Instructions : public ::testing::Test {
 protected:
-    void SetUp() override {
-        // Initialize a chip8 class
-        std::filesystem::path rom_path {"/home/khalidowlwalid/Documents/KhalidOWlWalid-Github-Projects/chip8-emulator/roms/BC_test.ch8"};
-        // Chip8 chip8(rom_path);
-    }
+    void SetUp() override {}
 
     void TearDown() override {
 
     }
+
+    Chip8 chip8 = Chip8();
 };
 
-TEST_F(Instructions, TestSomething) {
-};
+// TODO: Test fetching multiple addresses
+TEST_F(Instructions, Fetching) {
+
+}
+
+TEST_F(Instructions, Decoding) {
+    std::uint16_t instruction = 0x2123;
+    chip8.decode(instruction);
+}
+
+TEST_F(Instructions, Execution) {
+
+}
 
 }  // namespace

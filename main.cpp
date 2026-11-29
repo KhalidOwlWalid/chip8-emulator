@@ -24,8 +24,8 @@ int main(int argc, char* argv[]){
 
     for (int i = 0; i < 50; i++) {
         chip8.fetch(chip8.get_pc());
-        chip8.decode(chip8.get_current_ins());
-        chip8.execute(chip8.get_decoded_ins());
+        chip8.decode(chip8.get_current_opcode());
+        chip8.execute(chip8.get_decoded_opcode());
     }
 
 }

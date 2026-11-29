@@ -39,6 +39,23 @@ namespace chip8 {
         };
     }
 
+    // All CPU state for chip8
+    // 29th Nov, created structs to help simplify unit testing with snapshots of cpu states
+    struct CpuState {
+        std::uint16_t pc = 0x200;
+        std::uint16_t opcode;
+        std::uint16_t I;
+        std::array<std::uint8_t, 16> reg;
+        std::array<std::uint16_t, 24> stack;
+    };
+
+    struct MachineState {
+        CpuState cpu;
+        std::array<std::uint8_t, 4096> memory {};
+        std::array<bool, 64 * 32> screen {};
+        std::uint8_t sound_timer = 0;
+    };
+
     class Chip8 {
 
     public:
@@ -62,29 +79,19 @@ namespace chip8 {
 
         // Getters
         std::uint16_t get_pc() const;
-        std::uint16_t get_current_ins() const;
-        DecodedInstruction get_decoded_ins() const;
+        std::uint16_t get_current_opcode() const;
+        DecodedInstruction get_decoded_opcode() const;
 
     private:
         std::filesystem::path _rom_file_path;
         bool _rom_loaded = false;
         std::uint8_t _stack_count = 0;
         std::size_t _rom_start_address = 0x200;
-        std::uint16_t _pc = _rom_start_address;
-        std::uint16_t _idx_reg = 0;
-        std::uint16_t _curr_instruction;
-        DecodedInstruction _decoded_instruction;
+        DecodedInstruction _decoded_opcode;
 
-        std::array<uint8_t, 4096> _memory{};
-        // The stack is only used to store return addresses when subroutines are called. The original RCA 1802 version allocated 48 bytes for up to
-        // 12 levels of nesting;
-        // https://en.wikipedia.org/wiki/CHIP-8
-        std::array<uint16_t, 24> _stack{};
-        std::array<uint8_t, 16> _register{};
+        MachineState _state {};
 
         bool load_rom();
         void increment_pc(std::uint8_t count);
-
     };
-
 }
