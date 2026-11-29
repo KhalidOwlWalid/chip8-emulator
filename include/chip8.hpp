@@ -47,6 +47,9 @@ namespace chip8 {
         std::uint16_t I;
         std::array<std::uint8_t, 16> reg;
         std::array<std::uint16_t, 24> stack;
+
+        bool operator==(const CpuState&) const = default;
+
     };
 
     struct MachineState {
@@ -76,6 +79,11 @@ namespace chip8 {
         // Helper
         template<typename T>
         void print_bytes(const T& bytes);
+        // Get a snapshot of the current CPU state (useful for deugging and unit testing)
+        CpuState get_cpu_state() const;
+        MachineState get_machine_state() const;
+        void load_machine_state(const MachineState& machine_state);
+        void load_cpu_state(const CpuState& cpu_state);
 
         // Getters
         std::uint16_t get_pc() const;

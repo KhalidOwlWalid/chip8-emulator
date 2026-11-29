@@ -39,6 +39,14 @@ bool Chip8::load_rom() {
     return true;
 }
 
+void Chip8::load_cpu_state(const CpuState& cpu_state) {
+    _state.cpu = cpu_state;
+}
+
+void Chip8::load_machine_state(const MachineState& machine_state) {
+    _state = machine_state;
+}
+
 bool Chip8::has_rom_loaded() {
     return _rom_loaded;
 }
@@ -74,6 +82,14 @@ void Chip8::fetch(const std::uint16_t pc) {
 template <typename T>
 void Chip8::print_bytes(const T& bytes) {
     LOG_DEBUG("Bytes debug: {:X}", bytes);
+}
+
+CpuState Chip8::get_cpu_state() const {
+    return _state.cpu;
+}
+
+MachineState Chip8::get_machine_state() const {
+    return _state;
 }
 
 void Chip8::decode(const std::uint16_t opcode) {
