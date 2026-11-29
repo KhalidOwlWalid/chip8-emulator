@@ -100,6 +100,34 @@ INSTANTIATE_TEST_SUITE_P(
         OpcodeCase{"Jump1NNN", base(), 0x1ABC,
             [](CpuState& s) { s.pc = 0xABC; }},
 
+        // 2NNN calls the subroutine at memory location NNN. In other words, just like 1NNN, you should set PC to NNN.
+        // However, the difference between a jump and a call is that this instruction should first push the current PC to the stack,
+        // so the subroutine can return later.
+        OpcodeCase{"Subroutine2NNN", base(), 0x2ABC,
+            [](CpuState& s) {
+                // Push current PC into stack
+                s.stack[0] = s.pc;
+                // PC jumps to NNN
+                s.pc = 0xABC;
+            }
+        },
+
+        // 3XNN will skip one instruction if the value in VX is equal to NN
+        OpcodeCase{"SkipInstruction3XNN", with_regs({{0x1, 0x23}}), 0x3123,
+            [](CpuState& s) {
+                // PC increments by 2, and skips the current instruction
+                s.pc = 0x202;
+            }
+        },
+
+        // 3XNN will skip one instruction if the value in VX is equal to NN
+        OpcodeCase{"DontSkipInstruction3XNN", with_regs({{0x1, 0x23}}), 0x3124,
+            [](CpuState& s) {
+                // PC does not increment by 2, and does not skip the current instruction
+                s.pc = 0x200;
+            }
+        },
+
         // ---- 5XY0: skip if VX == VY ---------------------------------------------
         OpcodeCase{"Skip5XY0WhenEqual", with_regs({{0x1, 7}, {0x2, 7}}), 0x5120,
             [](CpuState& s) { s.pc += 2; }},

@@ -67,7 +67,7 @@ if(BUILD_TESTS)
     add_subdirectory(tests)
 endif(BUILD_TESTS)
 
-add_subdirectory(playground)
+# add_subdirectory(playground)
 
 add_executable(main main.cpp)
 
