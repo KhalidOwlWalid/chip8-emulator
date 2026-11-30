@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include "chip8.hpp"
+#include <SDL/SDL.h>
 
 using namespace chip8;
 

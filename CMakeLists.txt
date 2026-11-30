@@ -20,6 +20,11 @@ if(NOT EXISTS "${CMAKE_SOURCE_DIR}/submodules/spdlog/CMakeLists.txt")
 endif()
 add_subdirectory(submodules/spdlog)
 
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/submodules/SDL/CMakeLists.txt")
+    message(FATAL_ERROR "SDL submodule missing. Run: git submodule update --init --recursive")
+endif()
+add_subdirectory(submodules/SDL)
+
 # Logger wrapper (utils/logger.hpp) as one target to link against.
 # Compile-time floor: LOG_TRACE/LOG_DEBUG are compiled out in Release builds.
 add_library(chip8_logger INTERFACE)
@@ -70,8 +75,12 @@ endif(BUILD_TESTS)
 # add_subdirectory(playground)
 
 add_executable(main main.cpp)
+add_executable(app app.cpp)
 
 target_link_libraries(main PRIVATE chip8)
+target_link_libraries(app PUBLIC
+    SDL3::SDL3
+)
 
 # Use of install to ensure system wide proper installation
 # https://stackoverflow.com/a/74313654
