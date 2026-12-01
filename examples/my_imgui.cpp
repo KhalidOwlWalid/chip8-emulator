@@ -1,6 +1,7 @@
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
+#include "imgui_internal.h"
 #include <stdio.h>
 #include <cmath>
 #include <vector>
@@ -19,7 +20,7 @@ int main(int, char**)
 
     // Create window with SDL_Renderer graphics context
     float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-    SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY ;
     SDL_Window* window = SDL_CreateWindow("Dear ImGui SDL3+SDL_Renderer example", (int)(1280 * main_scale), (int)(800 * main_scale), window_flags);
     if (window == nullptr)
     {
@@ -39,15 +40,16 @@ int main(int, char**)
     // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO(); (void)io;
+    ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable; // Enable docking feature
 
     // Setup Dear ImGui style
     ImGuiStyle& style = ImGui::GetStyle();
     ImGui::StyleColorsDark();
-    //ImGui::StyleColorsLight();
-    //style.FontSizeBase = 16.0f;           // Default to 13.0f when unspecified, which allows crisp legacy font for non-4K screens.
+    // ImGui::StyleColorsLight();
+    style.FontSizeBase = 16.0f;           // Default to 13.0f when unspecified, which allows crisp legacy font for non-4K screens.
     style.FrameRounding = 3.0f;
     style.GrabRounding = 3.0f;
 
@@ -118,6 +120,29 @@ int main(int, char**)
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
 
+        ImGuiID dockspace_id = ImGui::GetID("My Dockspace");
+        ImGuiViewport* viewport = ImGui::GetMainViewport();
+
+        // Create settings
+        if (ImGui::DockBuilderGetNode(dockspace_id) == nullptr)
+        {
+            ImGui::DockBuilderAddNode(dockspace_id, ImGuiDockNodeFlags_DockSpace);
+            ImGui::DockBuilderSetNodeSize(dockspace_id, viewport->Size);
+            ImGuiID dock_id_left = 0;
+            ImGuiID dock_id_main = dockspace_id;
+            ImGui::DockBuilderSplitNode(dock_id_main, ImGuiDir_Left, 0.20f, &dock_id_left, &dock_id_main);
+            ImGuiID dock_id_left_top = 0;
+            ImGuiID dock_id_left_bottom = 0;
+            ImGui::DockBuilderSplitNode(dock_id_left, ImGuiDir_Up, 0.50f, &dock_id_left_top, &dock_id_left_bottom);
+            ImGui::DockBuilderDockWindow("Sensor", dock_id_main);
+            ImGui::DockBuilderDockWindow("Controls", dock_id_left_top);
+            ImGui::DockBuilderDockWindow("Test", dock_id_left_bottom);
+            ImGui::DockBuilderFinish(dockspace_id);
+        }
+
+        // Submit dockspace
+        ImGui::DockSpaceOverViewport(dockspace_id, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
+
         bool show_demo_window = true;
 
         ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
@@ -125,13 +150,17 @@ int main(int, char**)
         ImGui::Begin("Sensor");
         ImDrawList* list = ImGui::GetWindowDrawList();
         ImGuiPlatformIO& pio = ImGui::GetPlatformIO();
-        list->AddCallback(pio.DrawCallback_SetSamplerNearest, nullptr); // crisp blocks
-        ImGui::Image((ImTextureID)(intptr_t)tex, ImVec2(320, 240));
-        list->AddCallback(pio.DrawCallback_SetSamplerLinear, nullptr);  // back to normal
+        // list->AddCallback(pio.DrawCallback_SetSamplerNearest, nullptr); // crisp blocks
+        ImGui::Image((ImTextureID)(intptr_t)tex, ImVec2(W * 40, H * 40));
+        // list->AddCallback(pio.DrawCallback_SetSamplerLinear, nullptr);  // back to normal
         ImGui::End();
 
         ImGui::Begin("Controls");
-        // ImGui::SliderFloat("speed", &speed, 0.0f, 5.0f);
+        ImGui::SliderFloat("speed", &speed, 0.0f, 5.0f);
+        ImGui::End();
+
+        ImGui::Begin("Test");
+        ImGui::SliderFloat("speed", &speed, 0.0f, 5.0f);
         ImGui::End();
 
 
