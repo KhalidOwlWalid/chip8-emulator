@@ -41,6 +41,25 @@ add_library(chip8 STATIC src/chip8.cpp)
 target_include_directories(chip8 PUBLIC "${CMAKE_SOURCE_DIR}/include")
 target_link_libraries(chip8 PUBLIC chip8_logger)
 
+set(IMGUI_DIR "${CMAKE_SOURCE_DIR}/submodules/imgui")
+if(NOT EXISTS "${IMGUI_DIR}/imgui.cpp")
+    message(FATAL_ERROR "imgui submodule missing. Run: git submodule update --init
+--recursive")
+endif()
+
+add_library(imgui STATIC
+    ${IMGUI_DIR}/imgui.cpp
+    ${IMGUI_DIR}/imgui_demo.cpp
+    ${IMGUI_DIR}/imgui_draw.cpp
+    ${IMGUI_DIR}/imgui_tables.cpp
+    ${IMGUI_DIR}/imgui_widgets.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp          # window and input
+    ${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp  # drawing
+)
+add_library(imgui::imgui ALIAS imgui)
+target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+target_link_libraries(imgui PUBLIC SDL3::SDL3)
+
 if(BUILD_TESTS)
     execute_process(
         # Ping twice with a timeout of 5 seconds
@@ -76,10 +95,14 @@ endif(BUILD_TESTS)
 
 add_executable(main main.cpp)
 add_executable(app app.cpp)
+add_executable(imgui_example imgui_example.cpp)
 
 target_link_libraries(main PRIVATE chip8)
 target_link_libraries(app PUBLIC
     SDL3::SDL3
+)
+target_link_libraries(imgui_example PUBLIC
+    imgui::imgui
 )
 
 # Use of install to ensure system wide proper installation
