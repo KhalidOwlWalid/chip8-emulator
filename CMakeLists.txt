@@ -94,11 +94,11 @@ endif(BUILD_TESTS)
 # add_subdirectory(playground)
 
 add_executable(main main.cpp)
-add_executable(app app.cpp)
-add_executable(imgui_example imgui_example.cpp)
+add_executable(sdl3_app examples/sdl3_example.cpp)
+add_executable(imgui_example examples/my_imgui.cpp)
 
 target_link_libraries(main PRIVATE chip8)
-target_link_libraries(app PUBLIC
+target_link_libraries(sdl3_app PUBLIC
     SDL3::SDL3
 )
 target_link_libraries(imgui_example PUBLIC

@@ -20,6 +20,22 @@
 #include "../libs/emscripten/emscripten_mainloop_stub.h"
 #endif
 
+struct Size {
+    size_t x;
+    size_t y;
+};
+
+constexpr Size chip8_display = {
+    .x = 64,
+    .y = 32
+};
+
+Size pixel_size = {
+    .x = 20,
+    .y = 20,
+};
+
+
 // Main code
 int main(int, char**)
 {
@@ -177,6 +193,24 @@ int main(int, char**)
         SDL_SetRenderDrawColorFloat(renderer, clear_color.x, clear_color.y, clear_color.z, clear_color.w);
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+
+//         // Draw chip8's pixel display
+//         SDL_SetRenderDrawColor(renderer, 0xFF, 0, 0, 0xFF);
+//
+//         float x = 0;
+//         float y = 0;
+//         for (size_t i = 0; i < chip8_display.y; i++) {
+//             for (size_t j = 0; j < chip8_display.x; j++) {
+//                 SDL_FRect rectangle {
+//                     .x = x + j * pixel_size.x,
+//                     .y = y + i * pixel_size.y,
+//                     .w = 20,
+//                     .h = 20
+//                 };
+//                 SDL_RenderRect(renderer, &rectangle);
+//             }
+//         }
+
         SDL_RenderPresent(renderer);
     }
 #ifdef __EMSCRIPTEN__
